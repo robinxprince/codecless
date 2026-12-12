@@ -82,3 +82,9 @@ Release/
 
 # Node (if a panel is ever added)
 node_modules/
+
+# Design working files (taste-skill)
+.taste-skill/
+
+# Local preview server config
+.claude/launch.json

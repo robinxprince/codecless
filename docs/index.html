@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Codecless: AV1 and VP9 in Premiere Pro, no converting</title>
+<meta name="description" content="Codecless is a free, open-source Premiere Pro plugin that opens AV1 and VP9 video directly on Apple silicon. No converting to H.264 or ProRes first.">
+<meta property="og:title" content="Codecless: AV1 and VP9 in Premiere Pro">
+<meta property="og:description" content="Open YouTube downloads and web video in Premiere Pro as they are. Free and open source, for Apple silicon Macs.">
+<meta property="og:image" content="stats.png">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='7.4' height='7.4' fill='%23b11226'/%3E%3Crect x='8.6' width='7.4' height='3.4' fill='%23c3162c'/%3E%3Crect x='8.6' y='4' width='7.4' height='3.4' fill='%23870d1c'/%3E%3Crect y='8.6' width='16' height='7.4' fill='%239c0f21'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=League+Spartan:wght@700&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0a0a;
+  --surface: #151515;
+  --surface-2: #1f1f1f;
+  --ink: #efefef;
+  --muted: #9a9a9a;
+  --accent: #b11226;
+  --accent-ink: #ffffff;
+  --c1: #b11226; --c2: #9c0f21; --c3: #c3162c; --c4: #870d1c;
+  --paper: #efefef; --paper-ink: #0a0a0a;
+
+  --display: "League Spartan", "Helvetica Neue", Arial, sans-serif;
+  --text: "Figtree", "Helvetica Neue", Arial, sans-serif;
+
+  --step-small: clamp(0.875rem, 0.85rem + 0.1vw, 0.9375rem);
+  --step-body: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+  --step-lead: clamp(1.25rem, 1.1rem + 0.7vw, 1.625rem);
+  --step-head: clamp(2.25rem, 1.4rem + 3.6vw, 4.5rem);
+  --step-display: clamp(2.75rem, 1rem + 6.6vw, 7.5rem);
+
+  --margin: clamp(16px, 3vw, 40px);
+  --gap: 4px;
+  --section: clamp(96px, 14vw, 200px);
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 var(--step-body)/1.55 var(--text);
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+img { display: block; max-width: 100%; height: auto; }
+a { color: inherit; }
+::selection { background: var(--accent); color: var(--accent-ink); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+h1, h2, h3 {
+  font-family: var(--display); font-weight: 700; letter-spacing: -0.04em;
+  line-height: 0.92; margin: 0; text-wrap: balance;
+}
+p { margin: 0; }
+.wrap { padding-inline: var(--margin); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* The one button shape: a square block, flat, with one corner split off like a partition */
+.btn {
+  display: inline-flex; align-items: center; gap: .6em;
+  font: 600 var(--step-body)/1 var(--text); text-decoration: none;
+  padding: 1em 1.4em 1em 1.3em; background: var(--accent); color: var(--accent-ink);
+  border: 0; cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, calc(100% - 10px) 10px, 100% 10px, 100% 100%, 0 100%);
+  transition: transform .2s var(--ease), background-color .2s var(--ease);
+}
+.btn:hover { background: var(--c3); transform: translateY(-2px); }
+.btn:active { transform: translateY(0) scale(.98); }
+.btn--paper { background: var(--paper); color: var(--paper-ink); }
+.btn--paper:hover { background: #ffffff; }
+.link { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .25em; text-decoration-color: var(--accent); transition: text-decoration-color .2s; }
+.link:hover { text-decoration-color: var(--ink); }
+
+/* Square bullet: the smallest partition */
+.sq { display: inline-block; width: .5em; height: .5em; background: var(--accent); margin-right: .6em; vertical-align: .1em; }
+
+/* ---------- nav ---------- */
+.nav {
+  position: relative; z-index: 3;
+  display: flex; align-items: center; justify-content: space-between; gap: 24px;
+  padding: 20px var(--margin);
+}
+.mark { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font: 700 1.5rem/1 var(--display); letter-spacing: -0.04em; }
+.mark svg { width: 22px; height: 22px; }
+.nav ul { display: flex; gap: clamp(16px, 2.4vw, 36px); list-style: none; margin: 0; padding: 0; align-items: center; font-size: var(--step-small); }
+.nav ul a { text-decoration: none; color: var(--ink); opacity: .85; transition: opacity .2s; }
+.nav ul a:hover { opacity: 1; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: .3em; text-decoration-thickness: 2px; }
+.nav .btn { font-size: var(--step-small); padding: .8em 1.1em; }
+
+/* ---------- hero ---------- */
+.hero { position: relative; min-height: 100svh; overflow: hidden; display: flex; flex-direction: column; }
+.hero__copy { position: relative; z-index: 2; padding: clamp(40px, 9vh, 110px) var(--margin) 0; }
+.hero h1 { font-size: var(--step-display); max-width: 12ch; }
+.hero__sub { margin-top: 36px; max-width: 34ch; font-size: var(--step-lead); line-height: 1.4; }
+.hero__actions { margin-top: 36px; display: flex; flex-wrap: wrap; gap: 20px 28px; align-items: center; }
+.hero__note { margin-top: 28px; color: var(--muted); font-size: var(--step-small); max-width: 46ch; }
+.hero__block {
+  position: absolute; z-index: 1;
+  width: min(108vh, 64vw); aspect-ratio: 1;
+  right: calc(min(108vh, 64vw) * -0.16); top: clamp(80px, 14vh, 150px);
+  background: var(--bg);
+}
+.superblock { width: 100%; height: 100%; display: block; }
+.hero__frame, .hero__canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero__canvas { opacity: 0; transition: opacity .4s; touch-action: pan-y; }
+.hero__block.is-live .hero__canvas { opacity: 1; }
+.hero__block.is-live .hero__frame { visibility: hidden; }
+.hero { cursor: crosshair; }
+.hero a, .hero button { cursor: pointer; }
+.cap-touch { display: none; }
+@media (pointer: coarse) { .cap-fine { display: none; } .cap-touch { display: inline; } }
+.superblock rect { transform-box: fill-box; transform-origin: center; }
+.hero__caption { position: absolute; z-index: 2; right: var(--margin); bottom: 20px; max-width: 44ch; font-size: var(--step-small); color: var(--ink); background: var(--bg); padding: 8px 12px; pointer-events: none; }
+
+/* ---------- statement bands ---------- */
+.bands { margin-top: var(--section); }
+.band {
+  display: grid; grid-template-columns: 1fr auto; gap: 8px 40px; align-items: center;
+  padding: clamp(28px, 4.5vh, 48px) var(--margin);
+  min-height: 20vh; margin-bottom: var(--gap);
+}
+.band:nth-child(1) { background: var(--c1); }
+.band:nth-child(2) { background: var(--surface); }
+.band:nth-child(3) { background: var(--paper); color: var(--paper-ink); }
+.band:nth-child(4) { background: var(--surface-2); }
+.band h2 { font-size: clamp(1.75rem, 1rem + 2.6vw, 3.4rem); line-height: 1; max-width: 24ch; }
+.band p { font-size: var(--step-body); max-width: 40ch; }
+.band__fig { font: 700 clamp(1.75rem, 1rem + 2.6vw, 3.4rem)/1 var(--display); letter-spacing: -0.04em; text-align: right; white-space: nowrap; }
+.band__fig small { display: block; font: 400 var(--step-small)/1.3 var(--text); letter-spacing: 0; margin-top: 8px; }
+
+/* ---------- checker (live thing) ---------- */
+.check { margin-top: var(--section); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px; align-items: end; padding-inline: var(--margin); }
+.check__list h2 { font-size: var(--step-head); color: var(--muted); margin-bottom: 12px; }
+.check__chips { list-style: none; margin: 0; padding: 0; }
+.chip {
+  font: 700 var(--step-head)/1.05 var(--display); letter-spacing: -0.04em;
+  background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer;
+  transition: color .2s, transform .2s var(--ease);
+}
+.chip:hover { color: var(--ink); transform: translateX(6px); }
+.chip[aria-pressed="true"] { color: var(--ink); }
+.chip[aria-pressed="true"]::before { content: ""; display: inline-block; width: .32em; height: .32em; background: var(--accent); margin-right: .25em; vertical-align: .18em; }
+.codecs { display: inline-flex; gap: var(--gap); margin-top: 36px; }
+.codec {
+  font: 600 var(--step-body)/1 var(--text); padding: .9em 1.3em; border: 0; cursor: pointer;
+  background: var(--surface-2); color: var(--ink); transition: background-color .2s;
+}
+.codec:hover { background: #2b2b2b; }
+.codec[aria-pressed="true"] { background: var(--paper); color: var(--paper-ink); }
+.check__stage { position: relative; display: grid; gap: 24px; }
+.check__tile {
+  position: relative; aspect-ratio: 16 / 10; background: var(--c1); color: var(--accent-ink);
+  display: flex; flex-direction: column; justify-content: space-between; padding: clamp(20px, 2.4vw, 36px);
+  transition: background-color .3s var(--ease), color .3s var(--ease);
+}
+.check__tile[data-state="soft"] { background: var(--paper); color: var(--paper-ink); }
+.check__tile[data-state="none"] { background: var(--surface-2); color: var(--ink); }
+.check__tile .superblock { position: absolute; inset: 0; opacity: .5; pointer-events: none; }
+.check__tile > * { position: relative; }
+.check__verdict { font: 700 var(--step-head)/.95 var(--display); letter-spacing: -0.04em; }
+.check__how { font-size: var(--step-lead); line-height: 1.35; max-width: 34ch; }
+.check__fact { font-size: var(--step-body); max-width: 62ch; }
+.check__fact strong { font-weight: 600; }
+
+/* ---------- numbers ---------- */
+.numbers { margin-top: var(--section); padding-inline: var(--margin); display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; }
+.tile { position: relative; display: flex; flex-direction: column; justify-content: space-between; padding: 28px; clip-path: polygon(0 0, calc(100% - 28px) 0, calc(100% - 28px) 28px, 100% 28px, 100% 100%, 0 100%); }
+.tile b { font: 700 clamp(3.5rem, 1rem + 5.4vw, 6.5rem)/.9 var(--display); letter-spacing: -0.04em; }
+.tile p { max-width: 30ch; }
+.tile--a { grid-column: 1 / 7; min-height: 70vh; background: var(--accent); color: var(--accent-ink); }
+.tile--b { grid-column: 7 / 10; margin-top: 14vh; min-height: 44vh; background: var(--paper); color: var(--paper-ink); align-self: start; }
+.tile--c { grid-column: 10 / 13; margin-top: 26vh; min-height: 34vh; background: var(--surface-2); align-self: start; }
+.tile--b b, .tile--c b { font-size: clamp(2.5rem, 1rem + 3.4vw, 4.5rem); }
+.numbers__head { grid-column: 7 / 13; grid-row: 1; align-self: start; padding-top: 4px; }
+.numbers__head h2 { font-size: clamp(1.75rem, 1rem + 1.6vw, 2.5rem); }
+.numbers__head p { margin-top: 10px; color: var(--muted); font-size: var(--step-small); max-width: 46ch; }
+.numbers .tile--b, .numbers .tile--c { grid-row: 1; }
+.numbers .tile--a { grid-row: 1; }
+
+/* ---------- inside (index with preview) ---------- */
+.inside { margin-top: var(--section); padding-inline: var(--margin); display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 48px; }
+.inside h2 { font-size: var(--step-head); margin-bottom: 28px; }
+.inside__intro { max-width: 34ch; margin-bottom: 40px; }
+.rows { list-style: none; margin: 0; padding: 0; }
+.row {
+  display: block; width: 100%; text-align: left; background: none; border: 0; padding: 14px 0; cursor: pointer; color: var(--ink);
+  font: 700 clamp(1.75rem, 1rem + 1.8vw, 2.75rem)/1 var(--display); letter-spacing: -0.04em;
+  transition: color .24s, transform .24s var(--ease);
+}
+.row span { display: block; font: 400 var(--step-small)/1.4 var(--text); letter-spacing: 0; color: var(--ink); opacity: .8; margin-top: 8px; }
+.rows:hover .row:not(:hover) { color: var(--muted); }
+.row[aria-selected="true"]::before { content: ""; display: inline-block; width: .3em; height: .3em; background: var(--accent); margin-right: .3em; vertical-align: .14em; }
+.row:hover { transform: translateX(6px); }
+.frame { position: sticky; top: 24px; align-self: start; background: var(--surface); min-height: 420px; }
+.pane { display: none; animation: pane .24s var(--ease); }
+.pane.is-on { display: block; }
+@keyframes pane { from { opacity: 0; } to { opacity: 1; } }
+.pane img { width: 100%; }
+.pane figcaption { padding: 16px 20px 20px; font-size: var(--step-small); color: var(--muted); }
+pre {
+  margin: 0; padding: clamp(20px, 2.6vw, 36px); overflow-x: auto;
+  font: 400 clamp(.8125rem, .7rem + .35vw, 1rem)/1.7 ui-monospace, "SF Mono", Menlo, monospace; color: var(--ink);
+}
+pre .p { color: var(--accent); filter: brightness(1.6); }
+pre .d { color: var(--muted); }
+
+/* ---------- install bar ---------- */
+.install { margin-top: var(--section); padding-inline: var(--margin); }
+.install h2 { font-size: var(--step-head); margin-bottom: 64px; }
+.bar { display: flex; gap: 6px; }
+.seg { display: flex; flex-direction: column; }
+.seg__fill { min-height: 22vh; padding: 20px; font: 700 clamp(1.25rem, 1rem + 1vw, 1.875rem)/1 var(--display); letter-spacing: -0.03em; }
+.seg:nth-child(1) { flex: 1; } .seg:nth-child(1) .seg__fill { background: var(--surface-2); }
+.seg:nth-child(2) { flex: 1.5; } .seg:nth-child(2) .seg__fill { background: var(--c4); }
+.seg:nth-child(3) { flex: 1.1; } .seg:nth-child(3) .seg__fill { background: var(--c2); }
+.seg:nth-child(4) { flex: 1.8; } .seg:nth-child(4) .seg__fill { background: var(--c1); }
+.seg p { margin-top: 16px; max-width: 26ch; font-size: var(--step-body); }
+.seg code { font: 400 .9em/1 ui-monospace, "SF Mono", Menlo, monospace; }
+.reqs { display: flex; flex-wrap: wrap; gap: 12px 40px; margin-top: 64px; list-style: none; padding: 0; }
+.reqs li { font-size: var(--step-body); }
+
+/* ---------- faq: tabbed index cards ---------- */
+.faq { margin-top: var(--section); padding-inline: var(--margin); display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.faq h2 { grid-column: 3 / 11; font-size: var(--step-head); margin-bottom: 72px; }
+.cards { grid-column: 3 / 11; }
+.card { position: relative; margin-top: -8px; }
+.card:first-child { margin-top: 0; }
+.card__tab {
+  display: block; width: 220px; height: 40px; margin-left: calc(var(--i) * min(120px, 10%));
+  padding: 10px 22px 0; font-size: var(--step-small); font-weight: 600; background: var(--card);
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 100%, 0 100%);
+}
+.card__body { background: var(--card); }
+.card button {
+  display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; cursor: pointer;
+  padding: 14px 28px 26px; font: 600 var(--step-lead)/1.3 var(--text);
+}
+.card button:hover .card__q { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em; }
+.card__a { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s var(--ease); }
+.card__a > div { overflow: hidden; }
+.card__a p { padding: 0 28px 32px; max-width: 58ch; font-size: var(--step-body); }
+.card.is-open .card__a { grid-template-rows: 1fr; }
+.card:nth-child(3n+1) { --card: var(--surface-2); }
+.card:nth-child(3n+2) { --card: var(--c4); }
+.card:nth-child(3n+3) { --card: var(--paper); color: var(--paper-ink); }
+
+/* ---------- cta ---------- */
+.cta { margin-top: var(--section); display: grid; grid-template-columns: 1fr 4fr 1fr; gap: 10px; }
+.cta__side { min-height: 380px; }
+.cta__side--img { position: relative; background: var(--surface); overflow: hidden; }
+.cta__side--img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 72% 62%; }
+.cta__side--flat { background: var(--paper); }
+.cta__main { background: var(--accent); color: var(--accent-ink); padding: clamp(28px, 4vw, 56px); display: flex; flex-direction: column; justify-content: center; gap: 20px; min-height: 380px; }
+.cta__main h2 { font-size: var(--step-head); }
+.cta__main p { max-width: 50ch; }
+.cta__main .row-actions { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: center; margin-top: 8px; }
+
+/* ---------- footer ---------- */
+.foot { margin-top: clamp(72px, 8vw, 120px); padding: 0 var(--margin) 32px; }
+.word { display: flex; align-items: flex-end; gap: var(--gap); height: 34svh; min-height: 180px; }
+.word span {
+  flex: 1; display: flex; align-items: flex-end; justify-content: center; padding-bottom: .08em;
+  font: 700 clamp(2rem, 1rem + 5vw, 7rem)/1 var(--display); letter-spacing: -0.04em; color: var(--bg);
+}
+.foot__cols { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 32px; margin-top: 56px; font-size: var(--step-small); }
+.foot__cols ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.foot__cols ul:nth-child(1) { grid-column: 1 / 4; }
+.foot__cols ul:nth-child(2) { grid-column: 4 / 7; }
+.foot__legal { grid-column: 8 / 13; color: var(--muted); }
+.foot__legal p + p { margin-top: 10px; }
+.foot__last { display: flex; justify-content: space-between; align-items: center; margin-top: 48px; font-size: var(--step-small); }
+.foot__last .btn { font-size: var(--step-small); padding: .7em 1em; }
+
+/* ---------- entrances ---------- */
+.js .rise { opacity: 0; transform: translateY(24px); transition: opacity .7s var(--ease), transform .7s var(--ease); transition-delay: calc(var(--d, 0) * 80ms); }
+.js .rise.in { opacity: 1; transform: none; }
+
+/* ---------- phone ---------- */
+@media (max-width: 900px) {
+  .nav ul li:not(.keep) { display: none; }
+  .hero { min-height: auto; }
+  .hero h1 { font-size: clamp(2.6rem, 11vw, 4.5rem); }
+  .hero__block { position: relative; right: auto; top: auto; width: 118vw; margin: 48px 0 0 calc(var(--margin) * -1); }
+  .hero__caption { position: static; margin: 12px var(--margin) 0; padding: 0; max-width: none; }
+  .band { grid-template-columns: 1fr; min-height: 132px; }
+  .band__fig { text-align: left; }
+  .check { grid-template-columns: minmax(0, 1fr); }
+  .row { font-size: 1.5rem; }
+  .check__chips { display: flex; gap: 22px; overflow-x: auto; padding-bottom: 6px; }
+  .chip { font-size: 1.75rem; min-height: 44px; }
+  .check__stage { grid-template-columns: 1fr; }
+  .numbers { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .numbers__head { grid-column: 1 / -1; grid-row: auto; margin-bottom: 16px; }
+  .numbers .tile--a { grid-column: 1 / -1; grid-row: auto; min-height: 56vw; }
+  .numbers .tile--b { grid-column: 1; grid-row: auto; margin-top: 0; min-height: 52vw; }
+  .numbers .tile--c { grid-column: 2; grid-row: auto; margin-top: 32px; min-height: 52vw; }
+  .tile { padding: 20px; }
+  .tile--b b, .tile--c b { font-size: 11vw; }
+  .inside { grid-template-columns: 1fr; gap: 24px; }
+  .frame { position: relative; top: 0; min-height: 0; }
+  .bar { flex-direction: column; }
+  .seg__fill { min-height: 72px; }
+  .faq h2, .cards { grid-column: 1 / -1; }
+  .faq h2 { margin-bottom: 40px; }
+  .card__tab { width: 150px; margin-left: calc(var(--i) * 36px); padding-left: 18px; }
+  .card button { padding: 12px 20px 20px; }
+  .card__a p { padding: 0 20px 24px; }
+  .cta { grid-template-columns: 1fr 1fr; padding-inline: var(--margin); }
+  .cta__main { grid-column: 1 / -1; grid-row: 1; min-height: 300px; }
+  .cta__side { min-height: 120px; }
+  .word { height: 22svh; min-height: 120px; }
+  .word span { font-size: 9vw; }
+  .foot__cols { grid-template-columns: 1fr 1fr; }
+  .foot__cols ul:nth-child(1), .foot__cols ul:nth-child(2) { grid-column: auto; }
+  .foot__legal { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
+  .js .rise { opacity: 1; transform: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <nav class="nav" aria-label="Main">
+    <a class="mark" href="#top" id="top" aria-label="Codecless home">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><rect width="7.4" height="7.4" fill="#b11226"/><rect x="8.6" width="7.4" height="3.4" fill="#c3162c"/><rect x="8.6" y="4" width="7.4" height="3.4" fill="#870d1c"/><rect y="8.6" width="16" height="7.4" fill="#9c0f21"/></svg>
+      codecless
+    </a>
+    <ul>
+      <li><a href="#check">Your Mac</a></li>
+      <li><a href="#inside">Inside</a></li>
+      <li><a href="#install">Install</a></li>
+      <li><a href="#faq">FAQ</a></li>
+      <li><a href="https://github.com/robinxprince/codecless">GitHub</a></li>
+      <li class="keep"><a class="btn" href="https://github.com/robinxprince/codecless/releases/download/v0.1.0-alpha/Codecless-v0.1.0-alpha-macOS-AppleSilicon.zip">Download</a></li>
+    </ul>
+  </nav>
+
+  <div class="hero__copy">
+    <h1 class="rise">AV1 and VP9 in Premiere.</h1>
+    <p class="hero__sub rise" style="--d:1">Codecless is a free plugin that opens AV1 and VP9 video straight in Premiere Pro on Apple silicon. No converting to H.264 or ProRes first.</p>
+    <div class="hero__actions rise" style="--d:2">
+      <a class="btn" href="https://github.com/robinxprince/codecless/releases/download/v0.1.0-alpha/Codecless-v0.1.0-alpha-macOS-AppleSilicon.zip">Download the alpha <span aria-hidden="true">↓</span></a>
+      <a class="link" href="https://github.com/robinxprince/codecless">Read the source</a>
+    </div>
+    <p class="hero__note rise" style="--d:3">v0.1.0-alpha, 2.4 MB zip · macOS 13+ on M1 or later · Premiere Pro 2025+ · MIT licensed</p>
+  </div>
+
+  <div class="hero__block" aria-hidden="true">
+    <img class="hero__frame" src="frame.jpg" width="1024" height="1024" alt="">
+    <canvas class="hero__canvas"></canvas>
+  </div>
+  <p class="hero__caption">A frame of <i>Big Buck Bunny</i>, split into blocks the way an AV1 encoder splits it. <span class="cap-fine">Move your pointer to decode it.</span><span class="cap-touch">Drag across it to decode it.</span></p>
+</header>
+
+<main>
+
+  <section class="bands" aria-label="What it does">
+    <div class="band">
+      <div>
+        <h2 class="rise">Opens .mp4, .mkv and .webm as they are.</h2>
+        <p class="rise" style="--d:1">Drop a YouTube download in the bin and start cutting. No copy, no wait, no second file eating your disk.</p>
+      </div>
+      <div class="band__fig rise" style="--d:2">0 transcodes<small>8- and 10-bit, SDR and HDR10</small></div>
+    </div>
+    <div class="band">
+      <div>
+        <h2 class="rise">Decodes on the Mac's media engine.</h2>
+        <p class="rise" style="--d:1">Through VideoToolbox, with dav1d and FFmpeg standing by when the hardware can't take a stream.</p>
+      </div>
+      <div class="band__fig rise" style="--d:2">6–8%<small>of one CPU core for 4K AV1</small></div>
+    </div>
+    <div class="band">
+      <div>
+        <h2 class="rise">Matches FFmpeg frame for frame.</h2>
+        <p class="rise" style="--d:1">Frames are checked against FFmpeg's software decode bit for bit, and stills exported from Premiere are pixel-identical.</p>
+      </div>
+      <div class="band__fig rise" style="--d:2">Bit for bit<small>framemd5, random order</small></div>
+    </div>
+    <div class="band">
+      <div>
+        <h2 class="rise">Leaves H.264 and ProRes alone.</h2>
+        <p class="rise" style="--d:1">Anything that isn't AV1 or VP9 is declined, so Premiere's own importers keep handling the rest of your footage.</p>
+      </div>
+      <div class="band__fig rise" style="--d:2">2 codecs<small>and nothing else</small></div>
+    </div>
+  </section>
+
+  <section class="check" id="check" aria-labelledby="check-h">
+    <div class="check__list">
+      <h2 id="check-h" class="rise">Your Mac</h2>
+      <ul class="check__chips" role="list">
+        <li><button class="chip" type="button" data-chip="M1" aria-pressed="false">M1</button></li>
+        <li><button class="chip" type="button" data-chip="M2" aria-pressed="false">M2</button></li>
+        <li><button class="chip" type="button" data-chip="M3" aria-pressed="false">M3</button></li>
+        <li><button class="chip" type="button" data-chip="M4" aria-pressed="true">M4</button></li>
+        <li><button class="chip" type="button" data-chip="M5" aria-pressed="false">M5</button></li>
+        <li><button class="chip" type="button" data-chip="Intel" aria-pressed="false">Intel</button></li>
+      </ul>
+      <div class="codecs" role="group" aria-label="Codec">
+        <button class="codec" type="button" data-codec="AV1" aria-pressed="true">AV1</button>
+        <button class="codec" type="button" data-codec="VP9" aria-pressed="false">VP9</button>
+      </div>
+    </div>
+    <div class="check__stage">
+      <div class="check__tile" data-state="hw" aria-live="polite">
+        <svg class="superblock" data-seed="21" data-depth="4" data-tone="soft" viewBox="0 0 128 128" aria-hidden="true"></svg>
+        <p class="check__verdict" id="verdict">Hardware decode</p>
+        <p class="check__how" id="how">AV1 runs on the M4's media engine. 4K plays and scrubs with the CPU nearly idle.</p>
+      </div>
+      <p class="check__fact"><strong>The rule:</strong> VP9 decodes in hardware on every M-series chip. AV1 does on M3 and later; on M1 and M2 it falls back to dav1d in software, which plays fine but scrubs 4K more slowly. Intel Macs and Windows aren't supported.</p>
+    </div>
+  </section>
+
+  <section class="numbers" aria-labelledby="num-h">
+    <div class="tile tile--a rise">
+      <b>392 fps</b>
+      <p>4K AV1 10-bit, decoded in order on an M4's media engine. That's six times faster than a 60 fps timeline needs.</p>
+    </div>
+    <div class="numbers__head rise" style="--d:1">
+      <h2 id="num-h">Measured on an M4</h2>
+      <p>macOS 27.2, Premiere Pro 26.5.2, FFmpeg 9.0.2. Ranges are across runs.</p>
+    </div>
+    <div class="tile tile--b rise" style="--d:2">
+      <b>1 GB</b>
+      <p>frame cache, so scrubbing near the playhead comes from memory.</p>
+    </div>
+    <div class="tile tile--c rise" style="--d:3">
+      <b>800+</b>
+      <p>fps for 720p AV1 and VP9.</p>
+    </div>
+  </section>
+
+  <section class="inside" id="inside" aria-labelledby="inside-h">
+    <div>
+      <h2 id="inside-h" class="rise">See what it's doing</h2>
+      <p class="inside__intro rise" style="--d:1">Codecless shows its work. Pick one to preview it.</p>
+      <ul class="rows" role="tablist" aria-label="Tools">
+        <li><button class="row" type="button" role="tab" id="t-stats" aria-controls="p-stats" aria-selected="true">The stats page<span>Every frame request Premiere makes, timed, live.</span></button></li>
+        <li><button class="row" type="button" role="tab" id="t-info" aria-controls="p-info" aria-selected="false">meprobe info<span>What's in a clip and which decoder will open it.</span></button></li>
+        <li><button class="row" type="button" role="tab" id="t-bench" aria-controls="p-bench" aria-selected="false">meprobe bench<span>Sequential, random and reverse decode speed.</span></button></li>
+        <li><button class="row" type="button" role="tab" id="t-type" aria-controls="p-type" aria-selected="false">Request breakdown<span>What Premiere asked for, and how fast each kind came back.</span></button></li>
+      </ul>
+    </div>
+    <div class="frame" data-ui>
+      <figure class="pane is-on" id="p-stats" role="tabpanel" aria-labelledby="t-stats" style="margin:0">
+        <img src="stats.png" width="1280" height="705" alt="The Codecless stats page: summary tiles for scrub times, frame requests and cache use above a chart of the time taken to serve each frame request over the last minute.">
+        <figcaption>Scrubbing and playing a clip in Premiere. Orange dots are playback and prefetch, blue are scrubbing, on a log scale.</figcaption>
+      </figure>
+      <div class="pane" id="p-info" role="tabpanel" aria-labelledby="t-info" hidden>
+<pre><span class="p">$</span> meprobe info clip-4k-av1.mp4
+video     av1 3840x2160 10-bit, 60/1 fps, 240 frames, SAR 1:1
+color     primaries=unknown transfer=unknown matrix=unknown range=limited
+decoder   media engine (VideoToolbox)
+open      77 ms (index + first frame)
+audio     none</pre>
+      </div>
+      <div class="pane" id="p-bench" role="tabpanel" aria-labelledby="t-bench" hidden>
+<pre><span class="p">$</span> meprobe bench clip-4k-av1.mp4
+decoder     media engine (VideoToolbox)
+sequential  240 frames in 0.55 s = 434 fps, CPU 0.04 s (7% of one core)
+random      40 seeks, avg 134.2 ms, worst 422.7 ms, CPU 0.52 s
+reverse     30 frames backwards from the end, avg 12.7 ms</pre>
+      </div>
+      <figure class="pane" id="p-type" role="tabpanel" aria-labelledby="t-type" hidden style="margin:0">
+        <img src="by-type.png" width="600" height="310" alt="Stats table by request type: prefetch and playing frames served in about 6.5 ms median; scrubbing 360 ms median; thumbnails 81 ms." loading="lazy">
+        <figcaption>Playback and prefetch frames come back in about 6.5 ms. Scrubbing far from the playhead waits for the nearest keyframe.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="install" id="install" aria-labelledby="install-h">
+    <h2 id="install-h" class="rise">Install in a minute</h2>
+    <ol class="bar" role="list" style="list-style:none;margin:0;padding:0">
+      <li class="seg rise"><div class="seg__fill">Download</div><p>First, get the latest zip from GitHub Releases and unzip it. Quit Premiere.</p></li>
+      <li class="seg rise" style="--d:1"><div class="seg__fill">Open the installer</div><p>Then right-click <code>Install.command</code> and choose Open. The build isn't notarized yet, so a plain double-click is blocked the first time.</p></li>
+      <li class="seg rise" style="--d:2"><div class="seg__fill">Your password</div><p>Next, Terminal asks for it once to copy the plugin into Adobe's MediaCore folder.</p></li>
+      <li class="seg rise" style="--d:3"><div class="seg__fill">Import a clip</div><p>Finally, start Premiere and import an AV1 or VP9 file. Properties shows "MediaEngine importer" and its decoder.</p></li>
+    </ol>
+    <ul class="reqs rise">
+      <li><span class="sq"></span>Apple silicon, M1 or later</li>
+      <li><span class="sq"></span>macOS 13 Ventura or later</li>
+      <li><span class="sq"></span>Premiere Pro 2025 or later</li>
+    </ul>
+  </section>
+
+  <section class="faq" id="faq" aria-labelledby="faq-h">
+    <h2 id="faq-h" class="rise">Questions</h2>
+    <div class="cards">
+      <div class="card is-open" style="--i:0">
+        <span class="card__tab">Price</span>
+        <div class="card__body">
+          <button type="button" aria-expanded="true" aria-controls="a1"><span class="card__q">Is it free?</span></button>
+          <div class="card__a" id="a1"><div><p>Yes. Codecless is open source under the MIT licence. The self-contained build includes FFmpeg (LGPL) and dav1d (BSD); the notices ship in the zip.</p></div></div>
+        </div>
+      </div>
+      <div class="card" style="--i:1">
+        <span class="card__tab">Platforms</span>
+        <div class="card__body">
+          <button type="button" aria-expanded="false" aria-controls="a2"><span class="card__q">Does it work on Windows or Intel Macs?</span></button>
+          <div class="card__a" id="a2"><div><p>Not yet. It's built around the media engine in Apple silicon, so it needs an M1 or later running macOS 13 Ventura or newer.</p></div></div>
+        </div>
+      </div>
+      <div class="card" style="--i:2">
+        <span class="card__tab">Your footage</span>
+        <div class="card__body">
+          <button type="button" aria-expanded="false" aria-controls="a3"><span class="card__q">Will it change how my H.264 and ProRes import?</span></button>
+          <div class="card__a" id="a3"><div><p>No. It declines every file that isn't AV1 or VP9, and Premiere's own importers take those as usual. It never writes to your media.</p></div></div>
+        </div>
+      </div>
+      <div class="card" style="--i:3">
+        <span class="card__tab">Alpha</span>
+        <div class="card__body">
+          <button type="button" aria-expanded="false" aria-controls="a4"><span class="card__q">Is it ready for real projects?</span></button>
+          <div class="card__a" id="a4"><div><p>It's an alpha. It's verified frame by frame against FFmpeg and works on the author's machines, but it hasn't had wide testing. Keep your original files, and report anything odd.</p></div></div>
+        </div>
+      </div>
+      <div class="card" style="--i:4">
+        <span class="card__tab">Limits</span>
+        <div class="card__body">
+          <button type="button" aria-expanded="false" aria-controls="a5"><span class="card__q">What's still slow or missing?</span></button>
+          <div class="card__a" id="a5"><div><p>YouTube files can have up to seven seconds between keyframes, so a random jump takes 0.3–0.8 s on average (up to about 1.4 s at 4K). Scrubbing near the playhead comes from the cache. Opening a clip reads it once to index it, so huge files import slower. HLG is implemented but untested on real footage.</p></div></div>
+        </div>
+      </div>
+      <div class="card" style="--i:5">
+        <span class="card__tab">Removing</span>
+        <div class="card__body">
+          <button type="button" aria-expanded="false" aria-controls="a6"><span class="card__q">How do I uninstall it?</span></button>
+          <div class="card__a" id="a6"><div><p>Quit Premiere, then right-click <code>Uninstall.command</code> from the same zip and choose Open. Clips you imported keep their cached interpretation; re-import them if needed.</p></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta" aria-labelledby="cta-h">
+    <div class="cta__side cta__side--img"><img src="stats.png" width="1280" height="705" alt="Close crop of the stats chart: frame request times while scrubbing." loading="lazy"></div>
+    <div class="cta__main">
+      <h2 id="cta-h" class="rise">Skip the convert.</h2>
+      <p class="rise" style="--d:1">Download the alpha, import an AV1 or VP9 clip, and tell us how it went. Bug reports with your Mac model and a sample clip help most.</p>
+      <div class="row-actions rise" style="--d:2">
+        <a class="btn btn--paper" href="https://github.com/robinxprince/codecless/releases/download/v0.1.0-alpha/Codecless-v0.1.0-alpha-macOS-AppleSilicon.zip">Download for Mac <span aria-hidden="true">↓</span></a>
+        <a class="link" href="https://github.com/robinxprince/codecless/issues/new/choose">Report a bug</a>
+      </div>
+    </div>
+    <div class="cta__side cta__side--flat"></div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="word" role="img" aria-label="codecless">
+    <span style="height:86%;background:var(--c1)">c</span>
+    <span style="height:64%;background:var(--paper)">o</span>
+    <span style="height:100%;background:var(--c4)">d</span>
+    <span style="height:72%;background:var(--c3)">e</span>
+    <span style="height:60%;background:var(--paper)">c</span>
+    <span style="height:94%;background:var(--c2)">l</span>
+    <span style="height:68%;background:var(--c1)">e</span>
+    <span style="height:80%;background:var(--paper)">s</span>
+    <span style="height:62%;background:var(--c4)">s</span>
+  </div>
+  <div class="foot__cols">
+    <ul>
+      <li><a class="link" href="https://github.com/robinxprince/codecless">Source on GitHub</a></li>
+      <li><a class="link" href="https://github.com/robinxprince/codecless/releases">Releases</a></li>
+      <li><a class="link" href="https://github.com/robinxprince/codecless/issues/new/choose">Report a bug</a></li>
+    </ul>
+    <ul>
+      <li><a class="link" href="https://github.com/robinxprince/codecless#build-from-source">Build from source</a></li>
+      <li><a class="link" href="https://github.com/robinxprince/codecless/blob/main/LICENSE">MIT licence</a></li>
+      <li><a class="link" href="https://github.com/robinxprince/MediaDrop">MediaDrop, by the same author</a></li>
+    </ul>
+    <div class="foot__legal">
+      <p>Builds include FFmpeg (LGPL-2.1-or-later) and dav1d (BSD 2-Clause). The Adobe Premiere Pro SDK is not included.</p>
+      <p>Premiere Pro is a trademark of Adobe. Codecless isn't affiliated with or endorsed by Adobe.</p>
+      <p>Hero frame: <a class="link" href="https://peach.blender.org/"><i>Big Buck Bunny</i></a> © Blender Foundation, <a class="link" href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>; cropped, recoloured and split into blocks.</p>
+    </div>
+  </div>
+  <div class="foot__last">
+    <span>© 2026 robinxprince</span>
+    <a class="btn" href="#top">Back to top <span aria-hidden="true">↑</span></a>
+  </div>
+</footer>
+
+<script>
+document.documentElement.classList.add("js");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// AV1 superblock partitioning: a 128×128 block split recursively into
+// quarters, halves or quarter strips, the way the encoder chooses partitions.
+function rng(seed) { return () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296; }
+function partition(x, y, w, h, depth, r, out) {
+  const size = Math.min(w, h), p = r();
+  if (depth === 0 || size <= 8 || p < 0.18 + (5 - depth) * 0.08) { out.push([x, y, w, h]); return; }
+  if (w !== h) { out.push([x, y, w, h]); return; }
+  const half = w / 2, q = w / 4;
+  if (p < 0.72) { // split
+    partition(x, y, half, half, depth - 1, r, out); partition(x + half, y, half, half, depth - 1, r, out);
+    partition(x, y + half, half, half, depth - 1, r, out); partition(x + half, y + half, half, half, depth - 1, r, out);
+  } else if (p < 0.82) { out.push([x, y, w, half], [x, y + half, w, half]); }
+  else if (p < 0.92) { out.push([x, y, half, h], [x + half, y, half, h]); }
+  else if (p < 0.96) { for (let i = 0; i < 4; i++) out.push([x, y + i * q, w, q]); }
+  else { for (let i = 0; i < 4; i++) out.push([x + i * q, y, q, h]); }
+}
+document.querySelectorAll(".superblock").forEach(svg => {
+  const r = rng(+svg.dataset.seed), rects = [];
+  partition(0, 0, 128, 128, +svg.dataset.depth, r, rects);
+  const soft = svg.dataset.tone === "soft";
+  const tones = soft ? ["rgba(255,255,255,.06)", "rgba(0,0,0,.08)", "rgba(255,255,255,.12)", "transparent"]
+                     : ["#b11226", "#9c0f21", "#c3162c", "#870d1c", "#b11226", "#9c0f21"];
+  const g = 0.35; // half the gap, in superblock units
+  svg.innerHTML = rects.map(([x, y, w, h], i) => {
+    let fill = tones[Math.floor(r() * tones.length)];
+    if (!soft && w <= 8 && r() < 0.12) fill = "#efefef";
+    return `<rect x="${x + g}" y="${y + g}" width="${w - 2 * g}" height="${h - 2 * g}" fill="${fill}" style="--k:${i}"/>`;
+  }).join("");
+});
+
+// Hero: a real frame partitioned the way an AV1 encoder partitions it. Flat areas
+// stay in big blocks, detail gets small ones, and wherever the pointer is the encoder
+// "spends more bits": blocks split finer and the real picture is decoded through them.
+(function heroFrame() {
+  const block = document.querySelector(".hero__block"), hero = document.querySelector(".hero");
+  const cvs = block.querySelector("canvas"), ctx = cvs.getContext("2d"), img = block.querySelector("img");
+  const N = 256, SB = 32, W = N + 1;            // analysis grid, superblock size, integral stride
+  const L = new Float64Array(W * W), Q = new Float64Array(W * W);
+  const R = new Float64Array(W * W), G = new Float64Array(W * W), B = new Float64Array(W * W);
+  const ramp = [[0, [18, 2, 5]], [.3, [104, 10, 24]], [.5, [177, 18, 38]], [.66, [214, 72, 86]], [.8, [238, 180, 186]], [1, [246, 242, 242]]];
+  const rest = { x: 100, y: 64 };
+  const lens = { x: rest.x, y: rest.y, tx: rest.x, ty: rest.y, r: 44, tr: 44 };
+  let leaves = [], pointerIn = false, t0 = 0, raf = 0, visible = true;
+
+  function sum(a, x0, y0, x1, y1) { return a[y1 * W + x1] - a[y0 * W + x1] - a[y1 * W + x0] + a[y0 * W + x0]; }
+  function stats(x, y, w, h) {
+    const n = w * h, m = sum(L, x, y, x + w, y + h) / n;
+    return { m, v: Math.max(0, sum(Q, x, y, x + w, y + h) / n - m * m) };
+  }
+  function tone(l) {
+    for (let i = 1; i < ramp.length; i++) if (l <= ramp[i][0]) {
+      const [a, ca] = ramp[i - 1], [b, cb] = ramp[i], k = (l - a) / (b - a);
+      return `rgb(${ca.map((c, j) => Math.round(c + (cb[j] - c) * k)).join(",")})`;
+    }
+    return "rgb(239,239,239)";
+  }
+  function analyse() {
+    const a = document.createElement("canvas"); a.width = a.height = N;
+    const actx = a.getContext("2d", { willReadFrequently: true });
+    actx.drawImage(img, 0, 0, N, N);
+    const d = actx.getImageData(0, 0, N, N).data;   // throws on file:// (tainted); the plain image stays
+    for (let y = 0; y < N; y++) {
+      let sl = 0, sq = 0, sr = 0, sg = 0, sb = 0;
+      for (let x = 0; x < N; x++) {
+        const i = (y * N + x) * 4, r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
+        const l = .2126 * r + .7152 * g + .0722 * b;
+        sl += l; sq += l * l; sr += r; sg += g; sb += b;
+        const o = (y + 1) * W + x + 1, u = y * W + x + 1;
+        L[o] = L[u] + sl; Q[o] = Q[u] + sq; R[o] = R[u] + sr; G[o] = G[u] + sg; B[o] = B[u] + sb;
+      }
+    }
+  }
+  // One partition decision, as an encoder makes it: stop, split in four, or split in two halves.
+  function part(x, y, s, intro) {
+    const dx = x + s / 2 - lens.x, dy = y + s / 2 - lens.y;
+    const w = Math.exp(-(dx * dx + dy * dy) / (lens.r * lens.r));
+    const minS = w > .5 ? 2 : w > .2 ? 4 : w > .05 ? 8 : 16;
+    const T = .13 * intro / (1 + 14 * w);
+    const st = stats(x, y, s, s);
+    if (s <= minS || Math.sqrt(st.v) < T) { leaves.push([x, y, s, s, w > .45]); return; }
+    const h = s / 2;
+    if (s >= 8) {
+      const top = stats(x, y, s, h).v, bot = stats(x, y + h, s, h).v, lft = stats(x, y, h, s).v, rgt = stats(x + h, y, h, s).v;
+      const t2 = T * T * .7;
+      if (top < t2 && bot < t2) { leaves.push([x, y, s, h, w > .45], [x, y + h, s, h, w > .45]); return; }
+      if (lft < t2 && rgt < t2) { leaves.push([x, y, h, s, w > .45], [x + h, y, h, s, w > .45]); return; }
+    }
+    part(x, y, h, intro); part(x + h, y, h, intro); part(x, y + h, h, intro); part(x + h, y + h, h, intro);
+  }
+  function draw(now) {
+    const dpr = Math.min(devicePixelRatio || 1, 2), size = Math.round(cvs.clientWidth * dpr);
+    if (cvs.width !== size) { cvs.width = cvs.height = size; }
+    const k = size / N, intro = reduce ? 1 : 1 + 40 * Math.pow(1 - Math.min(1, (now - t0) / 1600), 3);
+    leaves = [];
+    for (let y = 0; y < N; y += SB) for (let x = 0; x < N; x += SB) part(x, y, SB, intro);
+    ctx.fillStyle = "#0a0a0a"; ctx.fillRect(0, 0, size, size);
+    const clip = new Path2D();
+    for (const [x, y, w, h, inLens] of leaves) {
+      const g = Math.min(1.6 * dpr, Math.min(w, h) * k * .1);
+      const rx = x * k + g, ry = y * k + g, rw = w * k - 2 * g, rh = h * k - 2 * g;
+      if (inLens) { clip.rect(rx, ry, rw, rh); continue; }
+      ctx.fillStyle = tone(sum(L, x, y, x + w, y + h) / (w * h));
+      ctx.fillRect(rx, ry, rw, rh);
+    }
+    ctx.save(); ctx.clip(clip); ctx.drawImage(img, 0, 0, size, size); ctx.restore();
+  }
+  function tick(now) {
+    raf = 0;
+    if (!pointerIn && !reduce) {           // idle: the lens drifts around the bunny's face
+      const s = now / 1000;
+      lens.tx = rest.x + 26 * Math.sin(s * .45); lens.ty = rest.y + 18 * Math.sin(s * .62 + 1);
+    }
+    const e = reduce ? 1 : .16;
+    lens.x += (lens.tx - lens.x) * e; lens.y += (lens.ty - lens.y) * e; lens.r += (lens.tr - lens.r) * e;
+    draw(now);
+    if (visible && !reduce) raf = requestAnimationFrame(tick);
+  }
+  function kick() { if (!raf) raf = requestAnimationFrame(tick); }
+  function aim(e) {
+    const r = cvs.getBoundingClientRect();
+    lens.tx = (e.clientX - r.left) / r.width * N; lens.ty = (e.clientY - r.top) / r.height * N;
+    pointerIn = true; lens.tr = 56; kick();
+  }
+  function start() {
+    try { analyse(); } catch (_) { return; }
+    block.classList.add("is-live"); t0 = performance.now();
+    hero.addEventListener("pointermove", aim);
+    hero.addEventListener("pointerdown", aim);
+    hero.addEventListener("pointerleave", () => { pointerIn = false; lens.tr = 44; if (reduce) { lens.tx = rest.x; lens.ty = rest.y; } kick(); });
+    new IntersectionObserver(([en]) => { visible = en.isIntersecting; if (visible) kick(); }).observe(block);
+    addEventListener("resize", kick);
+    kick();
+  }
+  if (img.complete && img.naturalWidth) start(); else img.addEventListener("load", start, { once: true });
+})();
+
+// Your Mac: which decoder will open the clip.
+const tile = document.querySelector(".check__tile"), verdict = document.getElementById("verdict"), how = document.getElementById("how");
+let chip = "M4", codec = "AV1";
+function check() {
+  const gen = chip === "Intel" ? 0 : +chip.slice(1);
+  let state, v, t;
+  if (!gen) { state = "none"; v = "Not supported"; t = "Codecless needs Apple silicon. Intel Macs and Windows aren't supported yet."; }
+  else if (codec === "VP9" || gen >= 3) { state = "hw"; v = "Hardware decode"; t = `${codec} runs on the ${chip}'s media engine. 4K plays and scrubs with the CPU nearly idle.`; }
+  else { state = "soft"; v = "Software decode"; t = `The ${chip} has no AV1 hardware, so dav1d decodes it. It plays fine; 4K scrubbing is slower.`; }
+  tile.dataset.state = state; verdict.textContent = v; how.textContent = t;
+  document.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.chip === chip));
+  document.querySelectorAll(".codec").forEach(b => b.setAttribute("aria-pressed", b.dataset.codec === codec));
+}
+document.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => { chip = b.dataset.chip; check(); }));
+document.querySelectorAll(".codec").forEach(b => b.addEventListener("click", () => { codec = b.dataset.codec; check(); }));
+
+// Index with preview: pointing at a row shows its pane.
+const rows = [...document.querySelectorAll(".row")];
+function show(row) {
+  rows.forEach(r => {
+    const on = r === row, pane = document.getElementById(r.getAttribute("aria-controls"));
+    r.setAttribute("aria-selected", on); pane.hidden = !on; pane.classList.toggle("is-on", on);
+  });
+}
+rows.forEach((r, i) => {
+  r.addEventListener("click", () => show(r));
+  r.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") show(r); });
+  r.addEventListener("keydown", e => {
+    const n = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    if (n) { e.preventDefault(); const t = rows[(i + n + rows.length) % rows.length]; t.focus(); show(t); }
+  });
+});
+
+// FAQ cards: one open at a time.
+const cards = [...document.querySelectorAll(".card")];
+cards.forEach(card => card.querySelector("button").addEventListener("click", () => {
+  const open = !card.classList.contains("is-open");
+  cards.forEach(c => { c.classList.toggle("is-open", c === card && open); c.querySelector("button").setAttribute("aria-expanded", c === card && open); });
+}));
+
+// Entrances: each part rises once as its section arrives.
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
+document.querySelectorAll(".rise").forEach(el => io.observe(el));
+</script>
+</body>
+</html>
